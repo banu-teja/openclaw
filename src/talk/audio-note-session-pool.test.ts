@@ -179,6 +179,7 @@ describe("AudioNoteSessionPool", () => {
       await p2;
 
       expect(vi.mocked(createRealtimeVoiceBridgeSession)).toHaveBeenCalledTimes(2);
+      expect(mockSessions[0]!.close).toHaveBeenCalledOnce();
     });
 
     it("serializes concurrent calls to the same key", async () => {

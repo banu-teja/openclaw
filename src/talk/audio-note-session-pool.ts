@@ -19,6 +19,7 @@ export type AudioNoteProcessParams = {
   audioBuffer: Buffer;
   mimeType: string;
   cfg: OpenClawConfig;
+  /** reserved for v2 agent-context forwarding */
   agentDir?: string;
 };
 
@@ -53,6 +54,7 @@ class AudioNoteSession {
   readonly queue = new SerialQueue();
   private bridgeSession: RealtimeVoiceBridgeSession | null = null;
   private cleanupTimer: ReturnType<typeof setTimeout> | null = null;
+  private closed = false;
 
   // Per-request state — reset before each processInternal call.
   private currentResolve: ((r: AudioNoteResult) => void) | null = null;
@@ -71,6 +73,9 @@ class AudioNoteSession {
 
   private async ensureConnected(): Promise<void> {
     if (this.bridgeSession?.bridge.isConnected()) return;
+
+    this.bridgeSession?.close();
+    this.bridgeSession = null;
 
     const resolved = resolveConfiguredRealtimeVoiceProvider({
       configuredProviderId: this.rtNotesCfg.provider,
@@ -141,8 +146,12 @@ class AudioNoteSession {
 
         // Stream PCM in 3200-byte chunks (100ms at 16kHz PCM16 mono).
         const CHUNK_BYTES = 3200;
+        if (!this.bridgeSession) {
+          reject(new Error("Bridge session was closed during PCM conversion"));
+          return;
+        }
         for (let offset = 0; offset < pcm.length; offset += CHUNK_BYTES) {
-          this.bridgeSession!.sendAudio(pcm.subarray(offset, offset + CHUNK_BYTES));
+          this.bridgeSession.sendAudio(pcm.subarray(offset, offset + CHUNK_BYTES));
         }
       });
 
@@ -151,7 +160,7 @@ class AudioNoteSession {
       this.pool.cleanup(this.key);
       throw err;
     } finally {
-      this.resetTimer();
+      if (!this.closed) this.resetTimer();
     }
   }
 
@@ -197,6 +206,7 @@ class AudioNoteSession {
       clearTimeout(this.currentResponseTimeout);
       this.currentResponseTimeout = null;
     }
+    this.closed = true;
     this.bridgeSession?.close();
     this.bridgeSession = null;
     this.rejectCurrentPending(new Error("Session cleaned up"));
