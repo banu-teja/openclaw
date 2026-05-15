@@ -74,8 +74,13 @@ class AudioNoteSession {
   private async ensureConnected(): Promise<void> {
     if (this.bridgeSession?.bridge.isConnected()) return;
 
-    this.bridgeSession?.close();
+    const stale = this.bridgeSession;
     this.bridgeSession = null;
+    try {
+      stale?.close();
+    } catch {
+      /* replacing anyway */
+    }
 
     const resolved = resolveConfiguredRealtimeVoiceProvider({
       configuredProviderId: this.rtNotesCfg.provider,

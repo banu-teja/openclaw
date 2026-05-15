@@ -484,6 +484,48 @@ describe("AudioNoteSessionPool", () => {
   });
 
   // -------------------------------------------------------------------------
+  // null-guard race: bridgeSession becomes null during convertAudioToPcm16
+  // -------------------------------------------------------------------------
+
+  describe("null-guard race in processInternal", () => {
+    it("rejects with 'Bridge session was closed during PCM conversion' when onClose fires during convertAudioToPcm16", async () => {
+      const pool = new AudioNoteSessionPool();
+      const cfg = buildCfg();
+
+      // Controllable PCM conversion — does not resolve until we say so.
+      let resolvePcm!: (buf: Buffer) => void;
+      const pcmPromise = new Promise<Buffer>((res) => {
+        resolvePcm = res;
+      });
+      vi.mocked(convertAudioToPcm16).mockImplementationOnce(() => pcmPromise);
+
+      const processPromise = pool.process({
+        key: "u",
+        audioBuffer: AUDIO_BUF,
+        mimeType: MIME_TYPE,
+        cfg,
+      });
+
+      // Let ensureConnected complete and convertAudioToPcm16 start (but not yet resolve).
+      await flushMicrotasks(10);
+
+      // Fire onClose while PCM conversion is still in flight.
+      // rejectCurrentPending is a no-op here (currentReject not set yet);
+      // pool.cleanup() sets bridgeSession = null via session.cleanup().
+      capturedParams!.onClose!("completed" as any);
+
+      // Now let the PCM conversion resolve.
+      resolvePcm(Buffer.alloc(3200));
+      await flushMicrotasks(10);
+
+      // processInternal detects bridgeSession === null after the await and rejects.
+      await expect(processPromise).rejects.toThrow(
+        "Bridge session was closed during PCM conversion",
+      );
+    });
+  });
+
+  // -------------------------------------------------------------------------
   // Module-level singleton helpers
   // -------------------------------------------------------------------------
 
