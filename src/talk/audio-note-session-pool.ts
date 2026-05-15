@@ -212,8 +212,13 @@ class AudioNoteSession {
       this.currentResponseTimeout = null;
     }
     this.closed = true;
-    this.bridgeSession?.close();
+    const stale = this.bridgeSession;
     this.bridgeSession = null;
+    try {
+      stale?.close();
+    } catch {
+      /* tearing down anyway */
+    }
     this.rejectCurrentPending(new Error("Session cleaned up"));
   }
 }
