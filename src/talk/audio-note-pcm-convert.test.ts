@@ -1,5 +1,15 @@
+import { execSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 import { AudioPcmConversionError, convertAudioToPcm16 } from "./audio-note-pcm-convert.js";
+
+const ffmpegAvailable = (() => {
+  try {
+    execSync("ffmpeg -version", { stdio: "ignore", timeout: 3000 });
+    return true;
+  } catch {
+    return false;
+  }
+})();
 
 describe("convertAudioToPcm16", () => {
   it("rejects empty buffer", async () => {
@@ -29,21 +39,12 @@ describe("convertAudioToPcm16", () => {
     await expect(result).rejects.not.toThrow("Unsupported audio MIME type");
   });
 
-  it("produces PCM16 output from a valid OGG buffer", async () => {
-    // Use a minimal valid OGG Opus file — create a tiny one via ffmpeg if needed,
-    // or use a fixture. For a simple test, generate silence:
-    const { execSync } = await import("node:child_process");
-    let silenceOgg: Buffer;
-    try {
-      // Generate 0.1s of silence as OGG Opus
-      silenceOgg = execSync(
-        "ffmpeg -y -f lavfi -i anullsrc=r=16000:cl=mono -t 0.1 -c:a libopus -f ogg pipe:1",
-        { timeout: 5000 },
-      );
-    } catch {
-      // Skip if ffmpeg not available in CI
-      return;
-    }
+  it.skipIf(!ffmpegAvailable)("produces PCM16 output from a valid OGG buffer", async () => {
+    // Generate 0.1s of silence as OGG Opus
+    const silenceOgg = execSync(
+      "ffmpeg -y -f lavfi -i anullsrc=r=16000:cl=mono -t 0.1 -c:a libopus -f ogg pipe:1",
+      { timeout: 5000 },
+    );
     const pcm = await convertAudioToPcm16(silenceOgg, "audio/ogg");
     expect(pcm).toBeInstanceOf(Buffer);
     expect(pcm.length).toBeGreaterThan(0);

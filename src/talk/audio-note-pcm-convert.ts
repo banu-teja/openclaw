@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
 
 const FFMPEG_TIMEOUT_MS = 30_000;
 
@@ -25,7 +25,7 @@ export class AudioPcmConversionError extends Error {
     message: string,
     readonly cause?: unknown,
   ) {
-    super(message);
+    super(message, cause !== undefined ? { cause } : undefined);
     this.name = "AudioPcmConversionError";
   }
 }
@@ -46,33 +46,33 @@ export async function convertAudioToPcm16(input: Buffer, mimeType: string): Prom
   }
 
   return new Promise<Buffer>((resolve, reject) => {
-    let child;
+    let settled = false;
+    const settle = <T>(fn: () => T): T | undefined => {
+      if (settled) return undefined;
+      settled = true;
+      return fn();
+    };
+
+    let childInit: ChildProcessWithoutNullStreams;
     try {
-      child = spawn(
+      childInit = spawn(
         "ffmpeg",
         ["-y", "-i", "pipe:0", "-f", "s16le", "-ar", "16000", "-ac", "1", "pipe:1"],
-        {
-          stdio: ["pipe", "pipe", "pipe"],
-        },
+        { stdio: "pipe" },
       );
     } catch (err) {
-      const isEnoent =
-        err !== null && typeof err === "object" && (err as NodeJS.ErrnoException).code === "ENOENT";
-      if (isEnoent) {
-        reject(new AudioPcmConversionError("ffmpeg not found in PATH", err));
-      } else {
-        reject(new AudioPcmConversionError("ffmpeg spawn failed", err));
-      }
+      settle(() => reject(new AudioPcmConversionError("ffmpeg spawn failed", err)));
       return;
     }
+    const child = childInit;
 
     // Handle ENOENT from the process error event (emitted before close on spawn failure)
     child.on("error", (err) => {
       const isEnoent = (err as NodeJS.ErrnoException).code === "ENOENT";
       if (isEnoent) {
-        reject(new AudioPcmConversionError("ffmpeg not found in PATH", err));
+        settle(() => reject(new AudioPcmConversionError("ffmpeg not found in PATH", err)));
       } else {
-        reject(new AudioPcmConversionError("ffmpeg spawn failed", err));
+        settle(() => reject(new AudioPcmConversionError("ffmpeg spawn failed", err)));
       }
     });
 
@@ -89,17 +89,19 @@ export async function convertAudioToPcm16(input: Buffer, mimeType: string): Prom
 
     const timeout = setTimeout(() => {
       child.kill();
-      reject(new AudioPcmConversionError("ffmpeg conversion timed out"));
+      settle(() => reject(new AudioPcmConversionError("ffmpeg conversion timed out")));
     }, FFMPEG_TIMEOUT_MS);
 
     child.on("close", (code) => {
       clearTimeout(timeout);
       if (code !== 0) {
         const stderrContent = Buffer.concat(stderrChunks).toString("utf8");
-        reject(new AudioPcmConversionError(`ffmpeg conversion failed: ${stderrContent}`));
+        settle(() =>
+          reject(new AudioPcmConversionError(`ffmpeg conversion failed: ${stderrContent}`)),
+        );
         return;
       }
-      resolve(Buffer.concat(stdoutChunks));
+      settle(() => resolve(Buffer.concat(stdoutChunks)));
     });
 
     // Write input and close stdin
