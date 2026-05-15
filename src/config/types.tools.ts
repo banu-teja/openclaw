@@ -79,6 +79,16 @@ export type MediaUnderstandingModelConfig = MediaProviderRequestConfig & {
   preferredProfile?: string;
 };
 
+export type RealtimeNotesConfig = {
+  enabled: boolean;
+  provider?: string; // "google" | "openai" — auto-detect if unset
+  sessionTtlMs?: number; // default 300_000 (5 min inactivity)
+  maxSessions?: number; // pool-wide cap, no default = unbounded
+  responseTimeoutMs?: number; // default 15_000
+  responseMode?: "text"; // v1: text only
+  fallbackToStt?: boolean; // default true — fall through to STT on failure
+};
+
 export type MediaUnderstandingConfig = MediaProviderRequestConfig & {
   /** Enable media understanding when models are configured. */
   enabled?: boolean;
@@ -112,6 +122,8 @@ export type MediaUnderstandingConfig = MediaProviderRequestConfig & {
    * Default: '📝 "{transcript}"'
    */
   echoFormat?: string;
+  /** Realtime voice model processing for audio notes. Eliminates STT provider requirement. */
+  realtimeNotes?: RealtimeNotesConfig;
 };
 
 export type LinkModelConfig = {

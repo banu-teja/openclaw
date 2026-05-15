@@ -853,6 +853,18 @@ const MediaUnderstandingModelSchema = z
   .strict()
   .optional();
 
+const RealtimeNotesSchema = z
+  .object({
+    enabled: z.boolean(),
+    provider: z.string().optional(),
+    sessionTtlMs: z.number().int().positive().optional(),
+    maxSessions: z.number().int().positive().optional(),
+    responseTimeoutMs: z.number().int().positive().optional(),
+    responseMode: z.literal("text").optional(),
+    fallbackToStt: z.boolean().optional(),
+  })
+  .strict();
+
 const ToolsMediaUnderstandingSchema = z
   .object({
     enabled: z.boolean().optional(),
@@ -864,6 +876,7 @@ const ToolsMediaUnderstandingSchema = z
     models: z.array(MediaUnderstandingModelSchema).optional(),
     echoTranscript: z.boolean().optional(),
     echoFormat: z.string().optional(),
+    realtimeNotes: RealtimeNotesSchema.optional(),
   })
   .strict()
   .optional();

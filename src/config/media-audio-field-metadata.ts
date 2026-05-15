@@ -10,6 +10,7 @@ export const MEDIA_AUDIO_FIELD_KEYS = [
   "tools.media.audio.scope",
   "tools.media.audio.echoTranscript",
   "tools.media.audio.echoFormat",
+  "tools.media.audio.realtimeNotes",
   "tools.media.audio.request",
   "tools.media.audio.request.headers",
   "tools.media.audio.request.auth",
@@ -50,6 +51,8 @@ export const MEDIA_AUDIO_FIELD_HELP: Record<MediaAudioFieldKey, string> = {
     "Echo the audio transcript back to the originating chat before agent processing. When enabled, users immediately see what was heard from their voice note, helping them verify transcription accuracy before the agent acts on it. Default: false.",
   "tools.media.audio.echoFormat":
     "Format string for the echoed transcript message. Use `{transcript}` as a placeholder for the transcribed text. Default: '📝 \"{transcript}\"'.",
+  "tools.media.audio.realtimeNotes":
+    "Enable realtime voice model processing for audio notes (eliminates STT provider requirement).",
   "tools.media.audio.request":
     "Low-level HTTP request overrides for audio providers, including custom headers, auth, proxy routing, and TLS client settings. Use this for proxy-backed or self-hosted transcription endpoints when plain baseUrl/apiKey fields are not enough.",
   "tools.media.audio.request.headers":
@@ -90,6 +93,7 @@ export const MEDIA_AUDIO_FIELD_LABELS: Record<MediaAudioFieldKey, string> = {
   "tools.media.audio.scope": "Audio Understanding Scope",
   "tools.media.audio.echoTranscript": "Echo Transcript to Chat",
   "tools.media.audio.echoFormat": "Transcript Echo Format",
+  "tools.media.audio.realtimeNotes": "Realtime notes",
   "tools.media.audio.request": "Audio Request Overrides",
   "tools.media.audio.request.headers": "Audio Request Headers",
   "tools.media.audio.request.auth": "Audio Request Auth Override",
