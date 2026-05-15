@@ -81,12 +81,18 @@ export type MediaUnderstandingModelConfig = MediaProviderRequestConfig & {
 
 export type RealtimeNotesConfig = {
   enabled: boolean;
-  provider?: string; // "google" | "openai" — auto-detect if unset
-  sessionTtlMs?: number; // default 300_000 (5 min inactivity)
-  maxSessions?: number; // pool-wide cap, no default = unbounded
-  responseTimeoutMs?: number; // default 15_000
-  responseMode?: "text"; // v1: text only
-  fallbackToStt?: boolean; // default true — fall through to STT on failure
+  /** "google" | "openai" — auto-detects if unset */
+  provider?: string;
+  /** default 300_000 ms (5 min inactivity) */
+  sessionTtlMs?: number;
+  /** pool-wide cap, no default = unbounded */
+  maxSessions?: number;
+  /** default 15_000 */
+  responseTimeoutMs?: number;
+  /** v1: text only */
+  responseMode?: "text";
+  /** default true — fall through to STT on failure */
+  fallbackToStt?: boolean;
 };
 
 export type MediaUnderstandingConfig = MediaProviderRequestConfig & {

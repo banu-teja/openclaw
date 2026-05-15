@@ -93,7 +93,7 @@ export const MEDIA_AUDIO_FIELD_LABELS: Record<MediaAudioFieldKey, string> = {
   "tools.media.audio.scope": "Audio Understanding Scope",
   "tools.media.audio.echoTranscript": "Echo Transcript to Chat",
   "tools.media.audio.echoFormat": "Transcript Echo Format",
-  "tools.media.audio.realtimeNotes": "Realtime notes",
+  "tools.media.audio.realtimeNotes": "Realtime Notes",
   "tools.media.audio.request": "Audio Request Overrides",
   "tools.media.audio.request.headers": "Audio Request Headers",
   "tools.media.audio.request.auth": "Audio Request Auth Override",

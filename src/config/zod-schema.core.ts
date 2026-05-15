@@ -863,7 +863,8 @@ const RealtimeNotesSchema = z
     responseMode: z.literal("text").optional(),
     fallbackToStt: z.boolean().optional(),
   })
-  .strict();
+  .strict()
+  .optional();
 
 const ToolsMediaUnderstandingSchema = z
   .object({
@@ -876,7 +877,7 @@ const ToolsMediaUnderstandingSchema = z
     models: z.array(MediaUnderstandingModelSchema).optional(),
     echoTranscript: z.boolean().optional(),
     echoFormat: z.string().optional(),
-    realtimeNotes: RealtimeNotesSchema.optional(),
+    realtimeNotes: RealtimeNotesSchema,
   })
   .strict()
   .optional();
