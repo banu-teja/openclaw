@@ -14,14 +14,22 @@ export type AudioNoteResult = {
   replyAudio?: Buffer;
 };
 
+export type AudioNoteProcessParams = {
+  key: string;
+  audioBuffer: Buffer;
+  mimeType: string;
+  cfg: OpenClawConfig;
+  agentDir?: string;
+};
+
 // Simple serial async queue — only one task runs at a time.
 class SerialQueue {
-  private pending: Array<() => Promise<void>> = [];
+  private queue: Array<() => Promise<unknown>> = [];
   private running = false;
 
   add<T>(fn: () => Promise<T>): Promise<T> {
     return new Promise<T>((resolve, reject) => {
-      this.pending.push(async () => {
+      this.queue.push(async () => {
         try {
           resolve(await fn());
         } catch (err) {
@@ -34,8 +42,8 @@ class SerialQueue {
 
   private async drain(): Promise<void> {
     this.running = true;
-    while (this.pending.length > 0) {
-      await this.pending.shift()!();
+    while (this.queue.length > 0) {
+      await this.queue.shift()!();
     }
     this.running = false;
   }
@@ -58,19 +66,18 @@ class AudioNoteSession {
     private readonly pool: AudioNoteSessionPool,
     private readonly key: string,
     private readonly cfg: OpenClawConfig,
-    private readonly rtCfg: RealtimeNotesConfig,
+    private readonly rtNotesCfg: RealtimeNotesConfig,
   ) {}
 
   private async ensureConnected(): Promise<void> {
     if (this.bridgeSession?.bridge.isConnected()) return;
 
     const resolved = resolveConfiguredRealtimeVoiceProvider({
-      configuredProviderId: this.rtCfg.provider,
+      configuredProviderId: this.rtNotesCfg.provider,
       providerConfigs: this.cfg.talk?.realtime?.providers ?? {},
       cfg: this.cfg,
       cfgForResolve: this.cfg,
-      noRegisteredProviderMessage:
-        "No realtime voice provider configured. Set cfg.talk.realtime.provider to 'google' or 'openai'.",
+      noRegisteredProviderMessage: "No realtime voice provider for audio notes",
     });
 
     const audioSink: RealtimeVoiceAudioSink = {
@@ -89,7 +96,7 @@ class AudioNoteSession {
       onTranscript: (role, text, isFinal) => {
         if (role === "user") {
           this.currentInputTranscript += text;
-        } else {
+        } else if (role === "assistant") {
           this.currentAssistantText += text;
           if (isFinal) this.resolveCurrentPending();
         }
@@ -99,7 +106,7 @@ class AudioNoteSession {
         this.pool.cleanup(this.key);
       },
       onClose: () => {
-        this.rejectCurrentPending(new Error("Realtime bridge closed unexpectedly"));
+        this.rejectCurrentPending(new Error("Realtime bridge closed"));
         this.pool.cleanup(this.key);
       },
     });
@@ -125,12 +132,11 @@ class AudioNoteSession {
         this.currentResolve = resolve;
         this.currentReject = reject;
 
-        const timeoutMs = this.rtCfg.responseTimeoutMs ?? 15_000;
+        const timeoutMs = this.rtNotesCfg.responseTimeoutMs ?? 15_000;
         this.currentResponseTimeout = setTimeout(() => {
           this.rejectCurrentPending(
             new Error(`Realtime audio note response timed out after ${timeoutMs}ms`),
           );
-          this.pool.cleanup(this.key);
         }, timeoutMs);
 
         // Stream PCM in 3200-byte chunks (100ms at 16kHz PCM16 mono).
@@ -176,7 +182,7 @@ class AudioNoteSession {
 
   private resetTimer(): void {
     if (this.cleanupTimer !== null) clearTimeout(this.cleanupTimer);
-    const ttlMs = this.rtCfg.sessionTtlMs ?? 300_000;
+    const ttlMs = this.rtNotesCfg.sessionTtlMs ?? 300_000;
     this.cleanupTimer = setTimeout(() => {
       this.pool.cleanup(this.key);
     }, ttlMs);
@@ -200,12 +206,7 @@ class AudioNoteSession {
 export class AudioNoteSessionPool {
   private sessions = new Map<string, AudioNoteSession>();
 
-  async process(params: {
-    key: string;
-    audioBuffer: Buffer;
-    mimeType: string;
-    cfg: OpenClawConfig;
-  }): Promise<AudioNoteResult> {
+  async process(params: AudioNoteProcessParams): Promise<AudioNoteResult> {
     const { key, audioBuffer, mimeType, cfg } = params;
     const rtCfg = cfg.tools?.media?.audio?.realtimeNotes;
     if (!rtCfg?.enabled) {

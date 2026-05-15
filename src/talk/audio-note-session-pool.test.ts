@@ -234,6 +234,24 @@ describe("AudioNoteSessionPool", () => {
       await p1;
     });
 
+    it("propagates errors from processInternal to caller", async () => {
+      const pool = new AudioNoteSessionPool();
+      const cfg = buildCfg();
+
+      // Make the bridge session's connect() reject so processInternal throws.
+      vi.mocked(createRealtimeVoiceBridgeSession).mockImplementationOnce((params) => {
+        capturedParams = params;
+        const session = makeMockSession();
+        session.connect.mockRejectedValue(new Error("connect failed"));
+        mockSessions.push(session);
+        return session as any;
+      });
+
+      await expect(
+        pool.process({ key: "u", audioBuffer: AUDIO_BUF, mimeType: MIME_TYPE, cfg }),
+      ).rejects.toThrow("connect failed");
+    });
+
     it("includes user inputTranscript when provided", async () => {
       const pool = new AudioNoteSessionPool();
       const cfg = buildCfg();
@@ -426,7 +444,7 @@ describe("AudioNoteSessionPool", () => {
       // Simulate provider closing the bridge while a request is in flight
       capturedParams!.onClose!("completed" as any);
 
-      await expect(p).rejects.toThrow("Realtime bridge closed unexpectedly");
+      await expect(p).rejects.toThrow("Realtime bridge closed");
 
       // Session should be evicted — next call creates a new bridge
       const p2 = pool.process({ key: "u", audioBuffer: AUDIO_BUF, mimeType: MIME_TYPE, cfg });
